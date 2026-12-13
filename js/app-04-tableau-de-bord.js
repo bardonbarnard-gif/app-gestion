@@ -790,7 +790,7 @@ if (carpoolBanner) carpoolBanner.style.display = 'block';
     <p class="font-bold ${teamColors.textBold} text-sm">
         ${teamName} vs ${m.opponent}
     </p>
-    ${getMatchTypeBadge(m.type || 'Championnat')}
+    ${getMatchTypeBadge(m.type || 'Championnat', m.cupRound)}
 </div>
 
 <div class="flex flex-wrap gap-2 justify-end">

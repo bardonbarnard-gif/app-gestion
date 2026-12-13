@@ -650,6 +650,14 @@ function updateMatchLocationUI() {
 
 }
 
+// Le niveau de coupe (1/8, 1/4…) n'apparaît que pour les matchs de Coupe
+        function updateCupFieldsUI() {
+            const type = document.getElementById('m-type')?.value;
+            const box = document.getElementById('m-cup-fields');
+            if (box) box.classList.toggle('hidden', type !== 'Coupe');
+        }
+        window.updateCupFieldsUI = updateCupFieldsUI;
+
         function openModalMatch(matchId = null) {
             document.getElementById('form-match').reset();
             if (matchId) {
@@ -669,6 +677,7 @@ function updateMatchLocationUI() {
                     document.getElementById('m-travel-time').value = m.travelTime || 25;
                     document.getElementById('m-security-margin').value = m.securityMargin || 10;
                     document.getElementById('m-arrival-margin').value = m.arrivalMargin || 60;
+                    document.getElementById('m-cup-round').value = m.cupRound || '';
                 }
             } else {
                 document.getElementById('modal-match-title').innerText = "Nouveau Match";
@@ -678,10 +687,12 @@ function updateMatchLocationUI() {
                 document.getElementById('m-travel-time').value = 25;
                 document.getElementById('m-security-margin').value = 10;
                 document.getElementById('m-arrival-margin').value = 60;
+                document.getElementById('m-cup-round').value = '';
             }
             updateMeetingPreview();
             updateDeadlinePreview();
             updateMatchLocationUI();
+            updateCupFieldsUI();
             toggleModal('modal-match', true);
         }
 
@@ -699,6 +710,7 @@ function updateMatchLocationUI() {
     const existingMatch =
     state.matches[matchId] || {};
     const saveHeure = document.getElementById('m-heure').value;
+    const saveType = document.getElementById('m-type').value;
     const saveLocation = document.getElementById('m-location').value;
     const saveTravel = parseInt(document.getElementById('m-travel-time').value) || 25;
     const saveArrival = parseInt(document.getElementById('m-arrival-margin').value) || 60;
@@ -712,7 +724,11 @@ function updateMatchLocationUI() {
         adresse: document.getElementById('m-adresse').value,
         date: document.getElementById('m-date').value,
         heure: saveHeure,
-        type: document.getElementById('m-type').value,
+        type: saveType,
+        // Le niveau et les tirs au but ne concernent que la coupe
+        cupRound: saveType === 'Coupe' ? (document.getElementById('m-cup-round')?.value || '') : '',
+        penaltyHome: saveType === 'Coupe' ? (existingMatch.penaltyHome != null ? existingMatch.penaltyHome : '') : '',
+        penaltyAway: saveType === 'Coupe' ? (existingMatch.penaltyAway != null ? existingMatch.penaltyAway : '') : '',
         location: saveLocation,
         pelouse: document.getElementById('m-pelouse').value,
         team: teamValue,

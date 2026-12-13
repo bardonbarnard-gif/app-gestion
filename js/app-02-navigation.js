@@ -69,6 +69,9 @@ function logoutUser() {
                 case 'calendrier':
                     renderCalendar();
                     break;
+                case 'bilans':
+                    renderPeriodesBilans();
+                    break;
                 case 'staff':
                     renderStaffV2();
                     break;
@@ -262,7 +265,7 @@ return colorMap[colorName] || colorMap.slate;
         }
     }
 
-    ['dashboard', 'dashboard-cards', 'dashboard-bilan', 'dashboard-stats', 'effectif', 'matchs', 'entrainements', 'calendrier','district','staff','admin'].forEach(t => {
+    ['dashboard', 'dashboard-cards', 'dashboard-bilan', 'dashboard-stats', 'effectif', 'matchs', 'entrainements', 'calendrier', 'bilans', 'district', 'staff', 'admin'].forEach(t => {
                 const sec = document.getElementById(`sec-${t}`);
                 if(sec) sec.classList.add('hidden');
                 const btn = document.getElementById(`tab-${t}`);
