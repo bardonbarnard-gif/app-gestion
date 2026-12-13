@@ -793,7 +793,7 @@ function renderMatchSummary(match) {
             match.scoreHome !== undefined &&
             match.scoreHome !== ""
         )
-        ? `${match.scoreHome} - ${match.scoreAway}`
+        ? `${match.scoreHome} - ${match.scoreAway}${getPenaltyLabel(match) ? ' (' + getPenaltyLabel(match) + ')' : ''}`
         : "Match non joué";
 
     let scorers = [];
@@ -833,6 +833,7 @@ function renderMatchSummary(match) {
                     ⚽ Score :
                 </span>
                 ${score}
+                ${match.cupRound ? `<span class="block text-[11px] text-slate-500 mt-1">🏆 ${escapeHtml(match.cupRound)}</span>` : ''}
             </div>
 
             <div>

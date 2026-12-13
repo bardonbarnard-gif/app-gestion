@@ -1155,7 +1155,7 @@ else if (m.type === 'Amical') {
                     <div class="flex items-center space-x-3">
                         <div class="w-10 h-10 rounded-lg ${teamColors.bgButton} text-white flex items-center justify-center font-extrabold text-sm shadow-sm"><i class="fa-solid ${matchIcon}"></i></div>
                         <div>
-                            <div class="flex items-center space-x-2"><span class="font-bold ${teamColors.textBold} text-sm">${matchTitle}</span>${getMatchTypeBadge(m.type || 'Championnat')}</div>
+                            <div class="flex items-center space-x-2"><span class="font-bold ${teamColors.textBold} text-sm">${matchTitle}</span>${getMatchTypeBadge(m.type || 'Championnat', m.cupRound)}</div>
                             <div class="text-[11px] ${teamColors.textLight} mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
                                 <span><i class="fa-solid fa-location-dot mr-1" aria-hidden="true"></i>${locationLabel}</span>
                                 <span class="opacity-40" aria-hidden="true">•</span>
@@ -1179,8 +1179,8 @@ else if (m.type === 'Amical') {
         ${matchContentHTML}
                         <div class="flex items-center justify-between sm:justify-end w-full sm:w-auto space-x-3">
                             <div class="flex items-center space-x-2">
-                                ${getMatchResultBadge(m.scoreHome, m.scoreAway)}
-                                <div class="bg-white px-3 py-1.5 rounded-lg border font-bold text-slate-700 text-sm"><span class="${teamColors.textLight}">${scoreH}</span> - <span class="text-red-600">${scoreA}</span></div>
+                                ${getMatchResultBadge(m.scoreHome, m.scoreAway, m)}
+                                <div class="bg-white px-3 py-1.5 rounded-lg border font-bold text-slate-700 text-sm text-center"><span class="${teamColors.textLight}">${scoreH}</span> - <span class="text-red-600">${scoreA}</span>${getPenaltyLabel(m) ? `<span class="block text-[9px] font-bold text-slate-500">${getPenaltyLabel(m)}</span>` : ''}</div>
                             </div>
                             ${bilanButtonHTML}
                         </div>
@@ -1952,6 +1952,15 @@ Un passager non déclaré = un enfant sans siège prévu.
                         <div><label class="block text-slate-500 text-[11px] mb-1">Rangueil</label><input type="number" id="bilan-score-home" min="0" value="${m.scoreHome !== undefined ? m.scoreHome : ''}" class="w-full p-2 border rounded font-bold bg-white"></div>
                         <div><label class="block text-slate-500 text-[11px] mb-1">${m.opponent}</label><input type="number" id="bilan-score-away" min="0" value="${m.scoreAway !== undefined ? m.scoreAway : ''}" class="w-full p-2 border rounded font-bold bg-white"></div>
                     </div>
+                    ${(m.type || '').toLowerCase() === 'coupe' ? `
+                    <div class="bg-white border border-purple-200 rounded-lg p-2 space-y-1.5">
+                        <p class="text-[11px] font-bold text-purple-800">🏆 ${m.cupRound ? m.cupRound : 'Coupe'} — tirs au but</p>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div><label class="block text-slate-500 text-[10px] mb-1">Rangueil (tab)</label><input type="number" id="bilan-pen-home" min="0" value="${m.penaltyHome != null ? m.penaltyHome : ''}" class="w-full p-1.5 border rounded font-bold bg-white"></div>
+                            <div><label class="block text-slate-500 text-[10px] mb-1">${escapeHtml(m.opponent || 'Adversaire')} (tab)</label><input type="number" id="bilan-pen-away" min="0" value="${m.penaltyAway != null ? m.penaltyAway : ''}" class="w-full p-1.5 border rounded font-bold bg-white"></div>
+                        </div>
+                        <p class="text-[10px] text-slate-400">À remplir seulement si le score est à égalité.</p>
+                    </div>` : ''}
                     <button onclick="saveMatchScores('${m.id}')" class="w-full py-2 bg-sky-600 text-white font-bold rounded-lg">Enregistrer le score</button>
                 </div>
                 <div class="bg-slate-50 p-3 rounded-lg border space-y-2">
@@ -1985,11 +1994,33 @@ Un passager non déclaré = un enfant sans siège prévu.
         }
 
         function saveMatchScores(mId) {
-            if (!state.matches[mId]) return;
-            state.matches[mId].scoreHome = document.getElementById('bilan-score-home').value;
-            state.matches[mId].scoreAway = document.getElementById('bilan-score-away').value;
+            const m = state.matches[mId];
+            if (!m) return;
+
+            const homeValue = document.getElementById('bilan-score-home').value;
+            const awayValue = document.getElementById('bilan-score-away').value;
+            const penHomeEl = document.getElementById('bilan-pen-home');
+            const penAwayEl = document.getElementById('bilan-pen-away');
+
+            // Tirs au but : uniquement en coupe et seulement si le score est à égalité
+            let penaltyHome = '';
+            let penaltyAway = '';
+            const level = homeValue !== '' && awayValue !== '' && parseInt(homeValue) === parseInt(awayValue);
+            if (penHomeEl && penAwayEl && level && penHomeEl.value !== '' && penAwayEl.value !== '') {
+                if (parseInt(penHomeEl.value) === parseInt(penAwayEl.value)) {
+                    showToast('Les tirs au but doivent désigner un vainqueur', 'error');
+                    return;
+                }
+                penaltyHome = penHomeEl.value;
+                penaltyAway = penAwayEl.value;
+            }
+
+            m.scoreHome = homeValue;
+            m.scoreAway = awayValue;
+            m.penaltyHome = penaltyHome;
+            m.penaltyAway = penaltyAway;
             saveStateToFirebase();
-            showToast("Score enregistré !");
+            showToast(penaltyHome ? 'Score et tirs au but enregistrés !' : 'Score enregistré !');
             renderMatchesResultsList();
             renderDashboard();
         }

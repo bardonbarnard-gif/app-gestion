@@ -147,6 +147,9 @@
     <i class="fa-solid fa-calendar-days"></i>
     <span>Calendrier</span>
 </button>
+        <button onclick="switchTab('bilans')" id="tab-bilans" class="nav-btn">
+            <i class="fa-solid fa-chart-column"></i><span>Bilans</span>
+        </button>
         <button onclick="switchTab('district')" id="tab-district" class="nav-btn">
             <i class="fa-solid fa-ranking-star"></i><span>District</span>
         </button>
@@ -412,6 +415,54 @@
                         L'efficacité additionne les buts marqués et les passes décisives enregistrés dans le bilan des matchs. Les convocations et les victoires sont comptées sur les matchs passés, uniquement pour les joueurs convoqués (les victoires ne comptent que si le score est saisi). Départage des égalités : buts, puis passes, puis ordre alphabétique — ou le meilleur taux pour les convoqués et les vainqueurs.
                     </p>
                 </div>
+            </div>
+        </section>
+
+        <section id="sec-bilans" class="space-y-4 hidden">
+            <div class="grad-card grad-card-emerald">
+                <div class="grad-card-content flex items-start justify-between gap-3">
+                    <div class="min-w-0">
+                        <p class="text-[10px] font-extrabold uppercase tracking-wider opacity-90">Bilans par période</p>
+                        <h2 class="text-xl font-extrabold drop-shadow-sm">Vacances scolaires · Zone C</h2>
+                        <p id="bilans-period-subtitle" class="text-[11px] font-semibold opacity-90 mt-0.5">—</p>
+                    </div>
+                    <i class="fa-solid fa-umbrella-beach text-2xl opacity-80 shrink-0" aria-hidden="true"></i>
+                </div>
+            </div>
+
+            <div id="bilans-team-filter" class="flex flex-wrap gap-1.5"></div>
+
+            <div id="bilans-period-filter" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1"></div>
+
+            <div id="bilans-hero"></div>
+
+            <div id="bilans-facts" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+
+            <div id="bilans-competitions" class="space-y-2"></div>
+
+            <div class="card overflow-hidden">
+                <div class="px-4 pt-4 pb-2 flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <h3 class="card-title"><i class="fa-solid fa-list-check text-emerald-600" aria-hidden="true"></i>Détail des matchs</h3>
+                        <p class="text-[11px] text-slate-500">Matchs de la période, du plus récent au plus ancien</p>
+                    </div>
+                    <span id="bilans-matches-count" class="shrink-0 text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">0</span>
+                </div>
+                <div id="bilans-matches" class="divide-y divide-slate-100"></div>
+            </div>
+
+            <div class="card card-pad space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                    <h3 class="card-title"><i class="fa-brands fa-whatsapp text-emerald-600" aria-hidden="true"></i>Message WhatsApp</h3>
+                    <button type="button" onclick="copyPeriodesWhatsApp()" class="shrink-0 bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition">
+                        <i class="fa-regular fa-copy" aria-hidden="true"></i>Copier
+                    </button>
+                </div>
+                <textarea id="bilans-whatsapp-text" readonly rows="12" class="w-full text-[11px] leading-relaxed font-mono bg-slate-50 border border-slate-200 rounded-lg p-3 text-slate-700 resize-y" aria-label="Message WhatsApp du bilan"></textarea>
+                <p class="text-[10px] text-slate-400 leading-relaxed">
+                    <i class="fa-solid fa-circle-info mr-1" aria-hidden="true"></i>
+                    Le texte est recalculé à partir des scores saisis. Les périodes suivent les vacances scolaires de la zone C (académie de Toulouse).
+                </p>
             </div>
         </section>
 
@@ -1536,9 +1587,32 @@
             </div>
             
             <div class="grid grid-cols-3 gap-2">
-                <div><label class="block text-slate-600 font-semibold mb-1">Type</label><select id="m-type" class="w-full p-2 border border-slate-200 rounded-lg"><option value="Championnat">Championnat</option><option value="Coupe">Coupe</option><option value="Amical">Amical</option></select></div>
+                <div><label class="block text-slate-600 font-semibold mb-1">Type</label><select id="m-type" onchange="updateCupFieldsUI()" class="w-full p-2 border border-slate-200 rounded-lg"><option value="Championnat">Championnat</option><option value="Coupe">Coupe</option><option value="Amical">Amical</option></select></div>
                 <div><label class="block text-slate-600 font-semibold mb-1">Lieu</label><select id="m-location" onchange="updateMeetingPreview(); updateMatchLocationUI();" class="w-full p-2 border border-slate-200 rounded-lg"><option value="Domicile">Domicile</option><option value="Extérieur">Extérieur</option></select></div>
                 <div><label class="block text-slate-600 font-semibold mb-1">Pelouse</label><select id="m-pelouse" class="w-full p-2 border border-slate-200 rounded-lg"><option value="Synthétique">Synthétique</option><option value="Herbe">Herbe</option><option value="Stabilisé">Stabilisé</option></select></div>
+            </div>
+
+            <div id="m-cup-fields" class="hidden bg-purple-50 border border-purple-200 rounded-lg p-3 space-y-2">
+                <h4 class="font-bold text-purple-800">🏆 Coupe</h4>
+                <div>
+                    <label class="block text-slate-600 font-semibold mb-1">Niveau / Tour</label>
+                    <select id="m-cup-round" class="w-full p-2 border border-slate-200 rounded-lg bg-white">
+                        <option value="">— Non précisé —</option>
+                        <option value="Tour préliminaire">Tour préliminaire</option>
+                        <option value="1er tour">1er tour</option>
+                        <option value="2e tour">2e tour</option>
+                        <option value="3e tour">3e tour</option>
+                        <option value="4e tour">4e tour</option>
+                        <option value="5e tour">5e tour</option>
+                        <option value="1/32 de finale">1/32 de finale</option>
+                        <option value="1/16 de finale">1/16 de finale</option>
+                        <option value="1/8 de finale">1/8 de finale</option>
+                        <option value="1/4 de finale">1/4 de finale</option>
+                        <option value="1/2 finale">1/2 finale</option>
+                        <option value="Finale">Finale</option>
+                    </select>
+                </div>
+                <p class="text-[10px] text-slate-500 leading-relaxed">Les tirs au but se saisissent avec le score, via le bouton « Bilan » du match.</p>
             </div>
             
             <div class="flex justify-end space-x-2 pt-2">
@@ -2020,6 +2094,14 @@
             </span>
         </button>
 
+        <button type="button" onclick="switchTab('bilans')" class="mob-more-item">
+            <span class="mob-more-ic"><i class="fa-solid fa-chart-column" aria-hidden="true"></i></span>
+            <span>
+                <strong>Bilans</strong>
+                <small>Bilan par période & WhatsApp</small>
+            </span>
+        </button>
+
         <button type="button" onclick="switchTab('district')" class="mob-more-item">
             <span class="mob-more-ic"><i class="fa-solid fa-ranking-star" aria-hidden="true"></i></span>
             <span>
@@ -2122,11 +2204,12 @@
 <script src="js/app-13-equipes-generees.js"></script>
 <script src="js/app-14-exercices.js"></script>
 <script src="js/app-15-calendrier.js"></script>
+<script src="js/app-16-bilans.js"></script>
 <script>
 /* Navigation mobile : dock à 5 entrées + feuille « Plus » */
 (function () {
-    var MORE_TABS = ['calendrier', 'district', 'staff', 'admin'];
-    var MORE_LABELS = { calendrier: 'Calendrier', district: 'District', staff: 'Staff', admin: 'Admin' };
+    var MORE_TABS = ['calendrier', 'bilans', 'district', 'staff', 'admin'];
+    var MORE_LABELS = { calendrier: 'Calendrier', bilans: 'Bilans', district: 'District', staff: 'Staff', admin: 'Admin' };
     var moreBtn = document.getElementById('mob-more-btn');
     var sheet = document.getElementById('mob-more-sheet');
 

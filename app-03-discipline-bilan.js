@@ -494,6 +494,39 @@ const CARD_SUSPENSION_THRESHOLD = 3;
             return !isNaN(parseInt(h)) && !isNaN(parseInt(a));
         }
 
+        // --- Tirs au but & niveau de coupe ---------------------------------
+        // scoreHome/scoreAway = score du temps réglementaire ;
+        // penaltyHome/penaltyAway = séance de tirs au but (coupe, score à égalité).
+        const CUP_ROUNDS = [
+            'Tour préliminaire', '1er tour', '2e tour', '3e tour', '4e tour', '5e tour',
+            '1/32 de finale', '1/16 de finale', '1/8 de finale', '1/4 de finale',
+            '1/2 finale', 'Finale'
+        ];
+
+        function hasPenalties(match) {
+            if (!match) return false;
+            const home = match.penaltyHome;
+            const away = match.penaltyAway;
+            if (home === undefined || home === null || home === '' || away === undefined || away === null || away === '') return false;
+            return !isNaN(parseInt(home)) && !isNaN(parseInt(away)) && parseInt(home) !== parseInt(away);
+        }
+
+        // Libellé court : « 4-3 tab »
+        function getPenaltyLabel(match) {
+            if (!hasPenalties(match)) return '';
+            return `${parseInt(match.penaltyHome)}-${parseInt(match.penaltyAway)} tab`;
+        }
+
+        // V / N / D en tenant compte de la séance de tirs au but
+        function getMatchOutcome(match) {
+            if (!isMatchPlayed(match)) return null;
+            const scored = parseInt(match.scoreHome);
+            const conceded = parseInt(match.scoreAway);
+            if (scored !== conceded) return scored > conceded ? 'V' : 'D';
+            if (hasPenalties(match)) return parseInt(match.penaltyHome) > parseInt(match.penaltyAway) ? 'V' : 'D';
+            return 'N';
+        }
+
         // scoreHome = buts de notre équipe, scoreAway = buts de l'adversaire
         function computeBilanStats(matches) {
             const played = (matches || [])
@@ -508,7 +541,7 @@ const CARD_SUSPENSION_THRESHOLD = 3;
                 goalsFor += scored;
                 goalsAgainst += conceded;
 
-                const result = scored > conceded ? 'V' : scored === conceded ? 'N' : 'D';
+                const result = getMatchOutcome(match) || 'N';
                 if (result === 'V') wins++;
                 else if (result === 'N') draws++;
                 else losses++;
@@ -694,8 +727,9 @@ const CARD_SUSPENSION_THRESHOLD = 3;
                 const rows = groups[type].map(match => {
                     const scored = parseInt(match.scoreHome);
                     const conceded = parseInt(match.scoreAway);
-                    const result = scored > conceded ? 'V' : scored === conceded ? 'N' : 'D';
+                    const result = getMatchOutcome(match) || 'N';
                     const style = BILAN_RESULT_STYLE[result];
+                    const penalty = getPenaltyLabel(match);
                     const dateValue = parseCardMatchDate(match.date);
                     const dateLabel = dateValue ? formatCardDate(dateValue) : '--/--/----';
                     const where = (match.location || '').toLowerCase().startsWith('ext') ? 'extérieur' : 'domicile';
@@ -708,7 +742,7 @@ const CARD_SUSPENSION_THRESHOLD = 3;
                                 <p class="text-[10px] text-slate-400">${dateLabel} · ${where}${showTeam ? ' · ' + getBilanTeamLabel(match.team) : ''}</p>
                             </div>
                         </div>
-                        <p class="shrink-0 text-xs font-extrabold ${style.text}">${scored} - ${conceded}</p>
+                        <p class="shrink-0 text-right text-xs font-extrabold ${style.text}">${scored} - ${conceded}${penalty ? `<span class="block text-[9px] font-bold text-slate-400">${penalty}</span>` : ''}</p>
                     </div>`;
                 }).join('');
 
@@ -812,7 +846,7 @@ const CARD_SUSPENSION_THRESHOLD = 3;
         window.closeDashboardBilan = closeDashboardBilan;
         window.setBilanTeamFilter = setBilanTeamFilter;
 
-       function getMatchTypeBadge(type) {
+       function getMatchTypeBadge(type, round) {
 
     if (type === 'Championnat') {
         return `
@@ -824,10 +858,11 @@ const CARD_SUSPENSION_THRESHOLD = 3;
     }
 
     if (type === 'Coupe') {
+        const roundLabel = String(round || '').trim();
         return `
             <span class="px-3 py-1 rounded-full text-xs font-black bg-purple-100 text-purple-800 border border-purple-300 shadow-sm">
                 <i class="fa-solid fa-shield-halved mr-1"></i>
-                Coupe
+                Coupe${roundLabel ? ' · ' + escapeHtml(roundLabel) : ''}
             </span>
         `;
     }
@@ -840,13 +875,17 @@ const CARD_SUSPENSION_THRESHOLD = 3;
     `;
 }
 
-        function getMatchResultBadge(scoreHome, scoreAway) {
+        function getMatchResultBadge(scoreHome, scoreAway, match) {
             if (scoreHome === undefined || scoreAway === undefined || scoreHome === "" || scoreAway === "") {
                 return '<span class="px-2 py-0.5 rounded text-[10px] font-extrabold bg-slate-100 text-slate-500">À jouer</span>';
             }
             const h = parseInt(scoreHome), a = parseInt(scoreAway);
-            if (h > a) return '<span class="px-2.5 py-1 rounded text-xs font-black bg-emerald-100 text-emerald-800 border border-emerald-300">VICTOIRE 🟢</span>';
-            if (h < a) return '<span class="px-2.5 py-1 rounded text-xs font-black bg-red-100 text-red-800 border border-red-300">DÉFAITE 🔴</span>';
+            const outcome = match ? getMatchOutcome(match) : (h > a ? 'V' : h < a ? 'D' : 'N');
+            if (outcome === 'V') {
+                const onPenalties = hasPenalties(match);
+                return `<span class="px-2.5 py-1 rounded text-xs font-black bg-emerald-100 text-emerald-800 border border-emerald-300">${onPenalties ? 'VICTOIRE AUX TAB 🟢' : 'VICTOIRE 🟢'}</span>`;
+            }
+            if (outcome === 'D') return '<span class="px-2.5 py-1 rounded text-xs font-black bg-red-100 text-red-800 border border-red-300">DÉFAITE 🔴</span>';
             return '<span class="px-2.5 py-1 rounded text-xs font-black bg-slate-900 text-white border border-slate-700">MATCH NUL ⬛</span>';
         }
 
@@ -924,11 +963,10 @@ dashboardMatches.forEach(m => {
         m.scoreAway !== undefined &&
         m.scoreAway !== ""
     ) {
-        const h = parseInt(m.scoreHome);
-        const a = parseInt(m.scoreAway);
+        const outcome = getMatchOutcome(m);
 
-        if (h > a) wins++;
-        else if (h === a) draws++;
+        if (outcome === 'V') wins++;
+        else if (outcome === 'N') draws++;
         else losses++;
     }
 });
@@ -1038,9 +1076,9 @@ else {
             const pastMatches = matchesArr.filter(m => m.scoreHome !== undefined && m.scoreHome !== "").slice(-5);
             const streakContainer = document.getElementById('dashboard-form-streak');
             streakContainer.innerHTML = pastMatches.length > 0 ? pastMatches.map(m => {
-                const h = parseInt(m.scoreHome), a = parseInt(m.scoreAway);
-                if (h > a) return '<div class="w-7 h-7 rounded-lg bg-emerald-500 text-white font-bold flex items-center justify-center text-xs shadow-sm">V</div>';
-                if (h === a) return '<div class="w-7 h-7 rounded-lg bg-slate-800 text-white font-bold flex items-center justify-center text-xs shadow-sm">N</div>';
+                const outcome = getMatchOutcome(m);
+                if (outcome === 'V') return '<div class="w-7 h-7 rounded-lg bg-emerald-500 text-white font-bold flex items-center justify-center text-xs shadow-sm">V</div>';
+                if (outcome === 'N') return '<div class="w-7 h-7 rounded-lg bg-slate-800 text-white font-bold flex items-center justify-center text-xs shadow-sm">N</div>';
                 return '<div class="w-7 h-7 rounded-lg bg-red-500 text-white font-bold flex items-center justify-center text-xs shadow-sm">D</div>';
             }).join('') : '<span class="text-xs text-slate-400 italic">Aucun match joué</span>';
 
@@ -1062,8 +1100,8 @@ else {
                 }) : '--/--/--';
                 const lastTeamName = state.teams?.[lastMatch.team]?.name || lastMatch.team || 'Équipe';
                 const lastLocation = String(lastMatch.location || '').toLowerCase().startsWith('ext') ? 'Extérieur' : 'Domicile';
-                lastBadge.innerHTML = getMatchResultBadge(lastMatch.scoreHome, lastMatch.scoreAway);
-                lastCont.innerHTML = `<div class="space-y-1.5 pt-1"><div class="flex justify-between items-center gap-2 font-bold text-slate-800 text-sm"><span class="min-w-0 truncate">${escapeHtml(lastTeamName)} vs ${escapeHtml(lastMatch.opponent || 'Adversaire')}</span><span class="shrink-0 bg-slate-100 px-2 py-0.5 rounded text-xs font-extrabold text-slate-700">${escapeHtml(lastMatch.scoreHome)} - ${escapeHtml(lastMatch.scoreAway)}</span></div><p class="text-[11px] text-slate-500"><i class="fa-regular fa-calendar mr-1" aria-hidden="true"></i>Joué le ${lastMatchDate} · <i class="fa-solid fa-location-dot mx-1" aria-hidden="true"></i>${lastLocation}</p>${lastMatch.debrief ? `<p class="text-[11px] text-slate-600 bg-slate-50 p-2 rounded border mt-1"><i class="fa-solid fa-clipboard-list text-slate-400 mr-1" aria-hidden="true"></i>${escapeHtml(lastMatch.debrief)}</p>` : ''}</div>`;
+                lastBadge.innerHTML = getMatchResultBadge(lastMatch.scoreHome, lastMatch.scoreAway, lastMatch);
+                lastCont.innerHTML = `<div class="space-y-1.5 pt-1"><div class="flex justify-between items-center gap-2 font-bold text-slate-800 text-sm"><span class="min-w-0 truncate">${escapeHtml(lastTeamName)} vs ${escapeHtml(lastMatch.opponent || 'Adversaire')}</span><span class="shrink-0 bg-slate-100 px-2 py-0.5 rounded text-xs font-extrabold text-slate-700">${escapeHtml(lastMatch.scoreHome)} - ${escapeHtml(lastMatch.scoreAway)}${getPenaltyLabel(lastMatch) ? ' <span class="text-[9px] font-bold text-slate-500">(' + escapeHtml(getPenaltyLabel(lastMatch)) + ')</span>' : ''}</span></div><p class="text-[11px] text-slate-500"><i class="fa-regular fa-calendar mr-1" aria-hidden="true"></i>Joué le ${lastMatchDate} · <i class="fa-solid fa-location-dot mx-1" aria-hidden="true"></i>${lastLocation}</p>${lastMatch.debrief ? `<p class="text-[11px] text-slate-600 bg-slate-50 p-2 rounded border mt-1"><i class="fa-solid fa-clipboard-list text-slate-400 mr-1" aria-hidden="true"></i>${escapeHtml(lastMatch.debrief)}</p>` : ''}</div>`;
             } else {
                 lastBadge.innerHTML = ""; lastCont.innerHTML = `<p class="text-slate-400 italic py-2">Aucun match récent.</p>`;
             }
@@ -1083,7 +1121,7 @@ else {
                     year: 'numeric'
                 }) : '--/--/--';
                 const nextLocation = String(nextMatch.location || '').toLowerCase().startsWith('ext') ? 'Extérieur' : 'Domicile';
-                nextBadge.innerHTML = getMatchTypeBadge(nextMatch.type || 'Championnat');
+                nextBadge.innerHTML = getMatchTypeBadge(nextMatch.type || 'Championnat', nextMatch.cupRound);
                 nextCont.innerHTML = `<div class="space-y-1.5 pt-1"><div class="flex justify-between items-center gap-2 font-bold text-slate-800 text-sm"><span class="min-w-0 truncate">${escapeHtml(nextTeamName)} vs ${escapeHtml(nextMatch.opponent || 'Adversaire')}</span><span class="shrink-0 text-sky-600 font-bold">${nextLocation}</span></div><p class="text-[11px] text-slate-500"><i class="fa-regular fa-calendar mr-1" aria-hidden="true"></i>${nextMatchDate} à ${escapeHtml(nextMatch.heure || '14:30')}</p></div>`;
             } else {
                 nextBadge.innerHTML = ""; nextCont.innerHTML = `<p class="text-slate-400 italic py-2">Aucun match programmé.</p>`;
@@ -1182,8 +1220,9 @@ else {
                     t.convoked++;
                     if (!hasScore) return;
                     t.matches++;
-                    if (home > away) t.wins++;
-                    else if (home === away) t.draws++;
+                    const outcome = getMatchOutcome(m);
+                    if (outcome === 'V') t.wins++;
+                    else if (outcome === 'N') t.draws++;
                     else t.losses++;
                 });
             });
